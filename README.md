@@ -16,16 +16,18 @@ Windows 版吉星派对，使用 CesiumLoader SDK 4.1.11 编译。源自 TenkinM
 
 ### 玩家填写地址
 
-首次启动后，打开游戏目录下的 AstralParty_ModLoader/mods/RoomTitle/config.json，修改已有的两个键，保留其他设置。下面是配置片段，示例域名请换成部署者提供的基础地址。
+默认已指向社区公益中转 `https://rt.hiynet.com`（支持自动区服隔离 CN / INT 与 JSON v1 协议）。如需切换到自建中转（例如 `OptiRelay`），打开游戏目录下的 `AstralParty_ModLoader/mods/RoomTitle/config.json`，修改已有键并保留其他设置：
 
 ```json
 {
   "customRoom.relayEnabled": true,
-  "customRoom.relayUrl": "https://relay.example.com"
+  "customRoom.relayUrl": "https://rt.hiynet.com",
+  "customRoom.relayProtocol": "auto",
+  "customRoom.relayRegion": "auto"
 }
 ```
 
-地址不用加 /api。所有参与者填写同一地址。新版默认留空，留空或关闭 relayEnabled 时不请求中转。旧版配置会保留，如果仍填着 http://127.0.0.1:8790，请替换或清空。关闭中转后不能保存新的自定义房名。
+地址不用加 `/api`。所有同服参与者填写同一地址。`customRoom.relayProtocol` 默认 `auto`：优先请求结构化 JSON v1（`/api/roomtitle/v1/*`），当连接自建 `OptiRelay` 等纯文本服务端返回 404/405 时自动降级为 `/api/check|publish|query` 兼容协议；`customRoom.relayRegion` 默认 `auto` 按客户端自动区分国服（`cn`）与国际服（`int`）。将 `customRoom.relayUrl` 留空或关闭 `relayEnabled` 时不请求中转。关闭中转后不能保存新的自定义房名。
 
 ## 编译
 源码包不含游戏或 SDK 程序集。用 dotnet build src -c Release 编译。引用目录默认 D:\OptiEngine，可通过 -p:ReferenceRoot=D:\MyRefs 指定包含 lib\CesiumLoader.SDK.dll 和 refs\game\ 下各引用程序集的目录。运行时无需 OptiEngine。可选服务端用 dotnet build server -c Release 编译。
