@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ReferenceRoot Condition="'$(ReferenceRoot)'==''">D:\OptiEngine</ReferenceRoot>
+    <!-- 游戏是 Unity + IL2CPP/HybridCLR，mod 必须编到 netstandard2.0 -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <!-- 程序集名 = DLL 文件名 = 入口类型命名空间，三者必须一致 -->
+    <AssemblyName>RoomTitle</AssemblyName>
+    <RootNamespace>RoomTitle</RootNamespace>
+    <Version>1.1.2</Version>
+    <NuGetAudit>false</NuGetAudit>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="CesiumLoader.SDK">
+      <HintPath>$(ReferenceRoot)\lib\CesiumLoader.SDK.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AstralParty.Runtime">
+      <HintPath>$(ReferenceRoot)\refs\game\AstralParty.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Google.Protobuf.Runtime">
+      <HintPath>$(ReferenceRoot)\refs\game\Google.Protobuf.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UniTask">
+      <HintPath>$(ReferenceRoot)\refs\game\UniTask.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ReferenceRoot)\refs\game\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(ReferenceRoot)\refs\game\Unity.Addressables.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.ResourceManager">
+      <HintPath>$(ReferenceRoot)\refs\game\Unity.ResourceManager.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- sidecar 清单：与 [ModManifest] 同值，随 DLL 一起发布 -->
+    <None Update="icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="RoomTitle.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+</ItemGroup></Project>
