@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using CesiumLoader.SDK.Configuration;
 using GameLogic;
 using Tools;
@@ -124,20 +124,20 @@ namespace RoomTitle.Modules.CustomRoom
             if (_config == null) return;
 
             bool changed = _config.SetDefault(RoomNameRelay.ConfigKey, true, ConfigDoc.Of(
-                "开房时把自定义房名写进游戏自己的创建房间请求（CreateRoomC2S.Name）。开了以后，服务端会把房间名存下来并广播给客户端，装了本模组的人能在房间里和房间列表里看到；游戏原版界面不显示这个字段，普通玩家画面不变。不需要任何中转服务器。",
-                "開房時把自訂房名寫進遊戲自己的建立房間請求（CreateRoomC2S.Name）。開了之後，伺服器會把房間名存下來並廣播給客戶端，裝了本模組的人能在房間裡和房間列表裡看到；遊戲原版介面不顯示這個欄位，一般玩家畫面不變。不需要任何中轉伺服器。",
-                "Put the custom room name into the game's own create-room request (CreateRoomC2S.Name). The server stores it and broadcasts it to clients, so anyone running this mod sees it in the room and the room list. The vanilla UI never shows this field, so other players' screens are unchanged. No relay server needed.",
-                "ルーム作成時にカスタムルーム名をゲーム自身の CreateRoomC2S.Name に書き込みます。サーバーが保存してクライアントへ配信するため、本 MOD を入れている人はルーム画面とルーム一覧で確認できます。バニラ UI はこのフィールドを表示しないため、通常プレイヤーの画面は変わりません。中継サーバーは不要です。"));
+                "将已审核房名附加到建房请求。",
+                "將已審核房名附加到建房請求。",
+                "Include approved names in room creation requests.",
+                "承認済みの名前をルーム作成リクエストに含めます。"));
 
             if (changed) _config.SaveIfDirty();
 
             RoomNameRelay.Enabled = _config.GetBool(RoomNameRelay.ConfigKey, true);
 
             bool steamChanged = _config.SetDefault(SteamLobbyNames.ConfigKey, true, ConfigDoc.Of(
-                "把自己房间的自定义房名写进这间房的 Steam 大厅数据（键 " + SteamLobbyNames.DataKey + "）。这是不需要中转服务器的跨玩家通道：任何装了本模组的人打开房间列表时，会从大厅里把房名读回来显示。不装模组的玩家画面完全不变——原版客户端从不读大厅里的这个键。关掉就只在自己本机显示。",
-                "把自己房間的自訂房名寫進這間房的 Steam 大廳資料（鍵 " + SteamLobbyNames.DataKey + "）。這是不需要中轉伺服器的跨玩家通道：任何裝了本模組的人打開房間列表時，會從大廳裡把房名讀回來顯示。沒裝模組的玩家畫面完全不變——原版客戶端從不讀大廳裡的這個鍵。關掉就只在自己本機顯示。",
-                "Write your room's custom name into that room's Steam lobby data (key " + SteamLobbyNames.DataKey + "). This is the cross-player channel that needs no relay server: anyone running this mod reads the name back from the lobby when they open the room list. Players without the mod see nothing new — the vanilla client never reads this key. Turn it off to keep the name local only.",
-                "自分の部屋のカスタム名を、その部屋の Steam ロビーデータ（キー " + SteamLobbyNames.DataKey + "）に書き込みます。中継サーバー不要のクロスプレイヤー経路で、本 MOD を入れている人がルーム一覧を開くとロビーから名前を読み戻して表示します。MOD を入れていない人の画面は変わりません（バニラのクライアントはこのキーを読まないため）。オフにすると自分のローカル表示だけになります。"));
+                "将已审核房名同步到 Steam 大厅。",
+                "將已審核房名同步到 Steam 大廳。",
+                "Share approved names via Steam.",
+                "承認済みの名前を Steam で共有します。"));
 
             if (steamChanged) _config.SaveIfDirty();
 
@@ -182,7 +182,8 @@ namespace RoomTitle.Modules.CustomRoom
                 RoomInfo info = room != null ? room.curRoomInfo : null;
                 if (info == null || info.Id <= 0) return;
 
-                RelayRooms.Publish(info.Id, _store.Get(info.Id));
+                var activeName = _store.Get(info.Id);
+                if (activeName.Length > 0) RelayRooms.Publish(info.Id, activeName);
             }
             catch
             {

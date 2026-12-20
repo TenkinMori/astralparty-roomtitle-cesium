@@ -7,9 +7,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>OptiRelay</AssemblyName>
     <RootNamespace>OptiRelay</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <!-- 单文件发布时也保留依赖项信息，方便别人只看 exe -->
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <ItemGroup><None Update="SensitiveWords.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>
+

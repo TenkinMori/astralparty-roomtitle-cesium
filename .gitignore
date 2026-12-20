@@ -4,3 +4,4 @@ obj/
 *.user
 config.json
 rooms.txt
+server/SensitiveWords.txt

@@ -63,6 +63,7 @@ namespace RoomTitle.Modules.CustomRoom
         private static void ResetRelay()
         {
             _generation++;
+            Approved.Clear();
             _busy = false;
             Names.Clear();
             Sent.Clear();
@@ -86,6 +87,25 @@ namespace RoomTitle.Modules.CustomRoom
             }
         }
 
+        private static readonly HashSet<string> Approved = new HashSet<string>(StringComparer.Ordinal);
+        internal static bool Allowed(string name) => string.IsNullOrEmpty(name) || (Enabled && Approved.Contains(name));
+
+        internal static void CheckName(string name, Action<string> done)
+        {
+            if (name.Length == 0) { done("OK"); return; }
+            if (!Enabled) { done("UNCONFIGURED"); return; }
+            try
+            {
+                StartRequest(_url + "/api/check", Encode(name), text => done((text ?? "").Trim()));
+            }
+            catch { done("UNAVAILABLE"); }
+        }
+
+        internal static void Accept(string name)
+        {
+            if (Enabled && name.Length > 0) Approved.Add(name);
+        }
+
         internal static int KnownCount { get { return Names.Count; } }
 
         /// <summary>本机保存了房名：排进上传队列（空串表示把这个房间的房名删掉）。</summary>
@@ -98,6 +118,7 @@ namespace RoomTitle.Modules.CustomRoom
             if (room == null || room.Id != roomId || game.account == null ||
                 room.MasterId <= 0 || room.MasterId != game.account.GetPlayerID()) return;
             string clean = RoomNameStore.Normalize(name);
+            if (!Allowed(clean)) return;
             string previous;
             if (Sent.TryGetValue(roomId, out previous) && string.Equals(previous, clean, StringComparison.Ordinal)) return;
 
@@ -115,7 +136,7 @@ namespace RoomTitle.Modules.CustomRoom
         {
             if (!Enabled || roomId <= 0) return;
             if (Queued.Contains(roomId)) return;
-            if (Names.ContainsKey(roomId)) return;
+            // 允许后续轮询取回改名、清空或审核撤回的结果。
             if (QueryQueue.Count >= 240) return;
             if (Names.Count > 4096) Names.Clear();
 
@@ -203,6 +224,17 @@ namespace RoomTitle.Modules.CustomRoom
                 return;
             }
 
+            if (text != null && (text.StartsWith("ERR SENSITIVE") || text.StartsWith("ERR INVALID")))
+            {
+                foreach (var pair in batch)
+                {
+                    if (Pending.TryGetValue(pair.Key, out var current) && current == pair.Value)
+                        Pending.Remove(pair.Key);
+                    Approved.Remove(pair.Value);
+                }
+                RoomNameSettingBlock.Tip("中转服务拒绝了房名，请修改后重新确认。");
+                return;
+            }
             Note("房名中转: 服务器回了看不懂的内容: " + Clip(text));
         }
 
@@ -262,7 +294,7 @@ namespace RoomTitle.Modules.CustomRoom
                 if (!long.TryParse(line.Substring(0, bar), out roomId)) continue;
 
                 string name = RoomNameStore.Normalize(Decode(line.Substring(bar + 1)));
-                if (name.Length == 0) continue;
+                if (name.Length == 0) { Names.Remove(roomId); continue; }
 
                 Names[roomId] = name;
                 known++;

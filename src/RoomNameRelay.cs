@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
@@ -130,7 +130,9 @@ namespace RoomTitle.Modules.CustomRoom
 
                 SteamLobbyNames.NoteRoom(room.Id, lobbyId);
 
-                string name = _owner != null && _owner.Store != null ? _owner.Store.LatestName : null;
+                if (gm.account == null || room.MasterId != gm.account.GetPlayerID()) return;
+                string name = _owner?.Store?.Get(room.Id);
+                if (!RelayRooms.Allowed(name)) return;
                 name = name ?? string.Empty;
 
                 // 每个（大厅, 房名）只写一次；名字被删掉时也要写一次空值，把旧名字从大厅里抹掉。
@@ -230,41 +232,10 @@ namespace RoomTitle.Modules.CustomRoom
         {
             if (!_enabled) return;
 
-            string original = req.Name ?? string.Empty;
-
-            string wanted = string.Empty;
-            try
-            {
-                // 房名在这一刻才定下来：读创建页输入框里现在写的字，并就地存进配置。
-                // 打字过程中不写配置，用户说的「创建房间的时候保存」就是这个点。
-                string typed;
-                if (RoomNameSettingBlock.TryGetCreateName(out typed)
-                    && _owner != null && _owner.Store != null)
-                {
-                    wanted = RoomNameStore.Normalize(typed);
-                    _owner.Store.SaveLatest(wanted);
-                    Note(wanted.Length == 0
-                        ? "房名通道: 创建时输入框是空的，按原版发送 Name=「" + original + "」（房主昵称）"
-                        : "房名通道: 创建房间时把输入框里的「" + wanted + "」存进配置");
-                }
-                else if (_owner != null && _owner.Store != null)
-                {
-                    wanted = _owner.Store.LatestName ?? string.Empty;
-                }
-            }
-            catch
-            {
-            }
-
-            if (string.IsNullOrEmpty(wanted))
-            {
-                Note("房名通道: 这次开房没有自定义房名，按原版发送 Name=「" + original + "」（房主昵称）");
-                return;
-            }
-
-            req.Name = Mark(wanted);
-            Note("房名通道: 开房请求的 Name 已改写「" + original + "」→「" + wanted + "」（带隐藏标记，长度 "
-                + req.Name.Length.ToString() + "）");
+            string saved = _owner?.Store?.LatestName ?? string.Empty;
+            if (RoomNameSettingBlock.TryGetCreateName(out string typed) && typed != saved)
+                RoomNameSettingBlock.Tip("未确认的房名未使用，已沿用上次审核通过的房名或默认名称。");
+            if (saved.Length > 0 && RelayRooms.Allowed(saved)) req.Name = Mark(saved);
         }
 
         private static bool _steamProbed;

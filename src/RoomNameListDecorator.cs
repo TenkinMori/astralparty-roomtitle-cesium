@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using FairyGUI;
 using GameLogic;
@@ -422,18 +422,17 @@ namespace RoomTitle.Modules.CustomRoom
 
             if (!card.visible) card.visible = true;
 
-            // 优先用服务端下发的房名（别人开的房间也能看到）；服务端没有再用本机记录。
-            string name = CustomNameFromServer(roomId);
-            if (string.IsNullOrEmpty(name)) name = store.Get(roomId);
-
-            // 再问中转服务器：房主装了本模组就会把房名传上去，别人也能看到。
-            if (string.IsNullOrEmpty(name)) name = RelayRooms.Peek(roomId);
-
-            // 再不行就问 Steam 大厅：房主装了本模组的话，房名写在他自己开的大厅数据里。
-            if (string.IsNullOrEmpty(name))
+            // 中转开启时只显示经过服务端审核的结果，防止旧客户端的其他同步通道绕过审核。
+            string name = RelayRooms.Peek(roomId);
+            if (!RelayRooms.Enabled)
             {
-                ulong lobbyId = SteamLobbyNames.LobbyOf(roomId);
-                if (lobbyId != 0) name = SteamLobbyNames.Peek(lobbyId);
+                name = CustomNameFromServer(roomId);
+                if (string.IsNullOrEmpty(name)) name = store.Get(roomId);
+                if (string.IsNullOrEmpty(name))
+                {
+                    ulong lobbyId = SteamLobbyNames.LobbyOf(roomId);
+                    if (lobbyId != 0) name = SteamLobbyNames.Peek(lobbyId);
+                }
             }
 
             // 先把这张卡片上我们改过的东西全部还原，再决定这一帧要不要覆盖。

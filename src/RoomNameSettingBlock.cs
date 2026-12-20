@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using FairyGUI;
 using GameLogic;
@@ -114,7 +114,7 @@ namespace RoomTitle.Modules.CustomRoom
         private static bool _wrapLogged;
 
         /// <summary>
-        /// 创建房间那一刻读一眼输入框：房名在「点创建房间」时定下来（不是每敲一个字就写配置）。
+        /// 创建时只对比草稿与审核结果，不自动保存。
         /// 返回 false 表示当前这块不是创建页（等待面板里的改名走自己的「确定」）。
         /// </summary>
         internal static bool TryGetCreateName(out string name)
@@ -151,6 +151,12 @@ namespace RoomTitle.Modules.CustomRoom
         internal static void Tick(CustomRoomNameController owner)
         {
             _owner = owner;
+            if (_checking && Time.realtimeSinceStartup - _started >= 8f)
+            {
+                _checking = false;
+                _ticket++;
+                Tip("审核超时，房名未保存，请重试。");
+            }
 
             UICom_RoomSetting panel;
             GComponent root;
@@ -207,6 +213,8 @@ namespace RoomTitle.Modules.CustomRoom
 
         private static void ClearRefs()
         {
+            _checking = false;
+            _ticket++;
             _panel = null;
             _root = null;
             _block = null;
@@ -525,7 +533,7 @@ namespace RoomTitle.Modules.CustomRoom
                 RefreshButton();
 
                 if (!string.IsNullOrEmpty(_savedName))
-                    Note("房名输入框已预填上次的房名「" + _savedName + "」，点「创建房间」就会用这个名字");
+                    Note("房名输入框已预填上次的房名「" + _savedName + "」，请先确认审核");
                 return;
             }
 
@@ -540,7 +548,7 @@ namespace RoomTitle.Modules.CustomRoom
             if (string.IsNullOrEmpty(name) && id > 0L && _owner != null && _owner.Store != null)
             {
                 string latest = _owner.Store.LatestName;
-                if (!string.IsNullOrEmpty(latest))
+                if (!string.IsNullOrEmpty(latest) && RelayRooms.Allowed(latest) && IsOwner(id))
                 {
                     _owner.Store.Save(id, latest);
                     name = latest;
@@ -560,12 +568,11 @@ namespace RoomTitle.Modules.CustomRoom
 
             string current = _input != null ? RoomNameStore.Normalize(_input.text) : string.Empty;
 
-            // 创建房间页：只在「点创建房间」那一刻保存（RoomNameRelay 拦截 CreateRoomC2S 时读输入框），
-            // 打字过程中一个字节都不写配置。按钮还是照密码框的规矩：改了就浮出来，点它也能立即存。
+            // 未通过本次审核的历史房名也要显示确认按钮。
             if (_createMode)
             {
                 string typed = _input != null ? RoomNameStore.Normalize(_input.text) : string.Empty;
-                bool showCreate = typed != _savedName;
+                bool showCreate = typed != _savedName || !RelayRooms.Allowed(typed);
                 if (_button.visible != showCreate) _button.visible = showCreate;
 
                 if (typed != _lastTyped)
@@ -573,13 +580,13 @@ namespace RoomTitle.Modules.CustomRoom
                     _lastTyped = typed;
                     Note(typed.Length == 0
                         ? "房名输入框被清空: 开房时按房主昵称发"
-                        : "房名输入框: 现在写的是「" + typed + "」，点「创建房间」时就存这个名字");
+                        : "房名输入框: 现在写的是「" + typed + "」，点「确定」后送审");
                 }
                 return;
             }
 
             // 等待面板：跟上面的密码框一样，改名之后才浮出「确定」，点了才保存。
-            bool show = current != _savedName;
+            bool show = current != _savedName || !RelayRooms.Allowed(current);
             if (_button.visible != show) _button.visible = show;
             if (show && current != _lastTyped)
             {
@@ -634,45 +641,61 @@ namespace RoomTitle.Modules.CustomRoom
             }
         }
 
+        private static int _ticket;
+        private static float _started;
+        private static bool _checking;
+
+        internal static void Tip(string message)
+        {
+            try { SimpleSingletonProvider<UIManager>.inst.systemTips.ShowTips(message); }
+            catch { RoomLog.WarnOnce(message, message); }
+        }
+
+        private static bool IsOwner(long id)
+        {
+            var game = SimpleSingletonProvider<GameLogicManager>.inst;
+            var room = game?.room?.curRoomInfo;
+            return room != null && room.Id == id && room.MasterId > 0 &&
+                   game.account != null && game.account.GetPlayerID() == room.MasterId;
+        }
+
         private static void OnClickSave()
         {
-            string clicked = _input != null ? RoomNameStore.Normalize(_input.text) : string.Empty;
-            Note("自定义房名: 收到「确定」点击（输入框「" + clicked + "」" + (_createMode ? "，创建房间页" : "") + "）");
-
-            if (_owner == null || _owner.Store == null) return;
-
-            if (_createMode)
+            if (_input == null || _owner?.Store == null) return;
+            if (_checking) { Tip("正在审核房名，请稍候。"); return; }
+            bool create = _createMode;
+            long id = create ? 0 : CurrentRoomId();
+            if (!create && (id <= 0 || !IsOwner(id))) { Tip("只有房主可以修改房名。"); return; }
+            string name = RoomNameStore.Normalize(_input.text);
+            int ticket = ++_ticket;
+            _checking = true;
+            _started = Time.realtimeSinceStartup;
+            RelayRooms.CheckName(name, result =>
             {
-                string wanted = RoomNameStore.Normalize(_input != null ? _input.text : string.Empty);
-                if (!_owner.Store.SaveLatest(wanted))
+                if (ticket != _ticket || !_checking) return;
+                _checking = false;
+                if (!Resolve(out var active, out var activeRoot) || active != _panel || activeRoot != _root) return;
+                if (_input == null || _owner?.Store == null || create != _createMode ||
+                    (!create && (id != CurrentRoomId() || !IsOwner(id))) ||
+                    RoomNameStore.Normalize(_input.text) != name) return;
+                if (Time.realtimeSinceStartup - _started >= 8f) result = "TIMEOUT";
+                if (result != "OK")
                 {
-                    Note("房名没保存：配置文件不可用");
+                    Tip(result == "ERR SENSITIVE" ? "房名含敏感词，未保存，请修改后重试。" :
+                        result == "ERR INVALID" ? "房名格式不符合要求，未保存。" :
+                        result == "UNCONFIGURED" ? "请先配置并启用房名审核服务，房名未保存。" :
+                        "审核服务暂不可用，房名未保存。");
                     return;
                 }
-
-                _savedName = wanted;
-                if (_input != null) _input.text = wanted;
+                RelayRooms.Accept(name);
+                if (!(create ? _owner.Store.SaveLatest(name) : _owner.Store.Save(id, name)))
+                { Tip("房名保存失败，请重试。"); return; }
+                _savedName = name;
+                _input.text = name;
                 RefreshButton();
-
-                Note(wanted.Length == 0
-                    ? "自定义房名: 已清空，开房时用房主昵称"
-                    : "自定义房名: 开房用的房名保存为「" + wanted + "」（点「创建房间」时随 CreateRoomC2S.Name 发出）");
-                return;
-            }
-
-            long id = _roomId > 0 ? _roomId : CurrentRoomId();
-            string name = RoomNameStore.Normalize(_input != null ? _input.text : string.Empty);
-            if (!_owner.Store.Save(id, name))
-            {
-                Note("房名没保存：房间号还没就绪");
-                return;
-            }
-
-            _roomId = id;
-            _savedName = name;
-            if (_input != null) _input.text = name;
-            RefreshButton();
-            _owner.OnNameSaved(id, name);
+                if (!create) _owner.OnNameSaved(id, name);
+                Tip(name.Length == 0 ? "已恢复默认房名。" : "审核通过，房名已保存。");
+            });
         }
 
         /// <summary>摆位置：宽度跟设置列表一致，接在最后一行（补全人机）下面，坐标换算到最外层。</summary>

@@ -49,6 +49,8 @@ namespace OptiRelay
 
         private static int Main(string[] args)
         {
+            try { Moderation.Load(Path.Combine(AppContext.BaseDirectory, "SensitiveWords.txt")); }
+            catch (Exception e) { Console.Error.WriteLine("无法加载敏感词库，服务未启动。 " + e.Message); return 1; }
             int port = DefaultPort;
             bool anyInterface = false;
 
@@ -145,7 +147,10 @@ namespace OptiRelay
                 string path = (context.Request.Url != null ? context.Request.Url.AbsolutePath : "/").ToLowerInvariant();
                 string body = ReadBody(context.Request);
 
-                if (path == "/api/publish") Reply(context, Publish(body));
+                if ((path == "/api/check" || path == "/api/publish") && context.Request.HttpMethod != "POST")
+                { context.Response.StatusCode = 405; Reply(context, "ERR METHOD"); }
+                else if (path == "/api/check") Reply(context, Moderation.DecodeAndCheck(body.Trim(), out _));
+                else if (path == "/api/publish") Reply(context, Publish(body));
                 else if (path == "/api/query") Reply(context, Query(body));
                 else if (path == "/api/all") Reply(context, Dump());
                 else if (path == "/health") Reply(context, "OK rooms=" + Rooms.Count + " publish=" + Interlocked.Read(ref _publishCount)
@@ -173,21 +178,25 @@ namespace OptiRelay
 
         private static string Publish(string body)
         {
+            var updates = new List<(long roomId, string name)>();
             int changed = 0;
             foreach (string rawLine in body.Split('\n'))
             {
-                string line = rawLine.Trim();
+                string line = rawLine.TrimEnd('\r');
                 if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
 
                 int bar = line.IndexOf('|');
-                if (bar <= 0) continue;
+                if (bar <= 0) return "ERR INVALID";
 
                 long roomId;
-                if (!long.TryParse(line.Substring(0, bar), out roomId) || roomId <= 0) continue;
+                if (!long.TryParse(line.Substring(0, bar), out roomId) || roomId <= 0) return "ERR INVALID";
 
-                string encoded = line.Substring(bar + 1).Trim();
-                string name = Decode(encoded);
-                name = Clean(name);
+                string result = Moderation.DecodeAndCheck(line.Substring(bar + 1), out string name);
+                if (result != "OK") return result;
+                updates.Add((roomId, name));
+            }
+            foreach (var (roomId, name) in updates)
+            {
 
                 if (name.Length == 0)
                 {
@@ -300,32 +309,9 @@ namespace OptiRelay
             context.Response.OutputStream.Close();
         }
 
-        private static string Clean(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return string.Empty;
-
-            StringBuilder builder = new StringBuilder(name.Length);
-            foreach (char c in name)
-            {
-                if (c == '\n' || c == '\r' || c == '\t' || c == '|') continue;
-                builder.Append(c);
-            }
-
-            string result = builder.ToString().Trim();
-            if (result.Length > 24) result = result.Substring(0, 24);
-            return result;
-        }
-
         private static string Encode(string text)
         {
             return Convert.ToBase64String(Encoding.UTF8.GetBytes(text ?? string.Empty));
-        }
-
-        private static string Decode(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            try { return Encoding.UTF8.GetString(Convert.FromBase64String(text)); }
-            catch { return text; }
         }
 
         private static long Now()
@@ -362,7 +348,7 @@ namespace OptiRelay
                     if (!long.TryParse(parts[0], out roomId) || roomId <= 0) continue;
                     if (!long.TryParse(parts[2], out updatedAt)) continue;
 
-                    string name = Clean(Decode(parts[1]));
+                    if (Moderation.DecodeAndCheck(parts[1], out string name) != "OK") continue;
                     if (name.Length == 0) continue;
                     Rooms[roomId] = new Entry { Name = name, UpdatedAt = updatedAt };
                 }
@@ -395,3 +381,5 @@ namespace OptiRelay
         }
     }
 }
+
+

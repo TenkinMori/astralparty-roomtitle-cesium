@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using CesiumLoader.SDK.Configuration;
 
@@ -80,6 +80,7 @@ namespace RoomTitle.Modules.CustomRoom
             if (roomId <= 0 || _config == null) return false;
 
             name = Normalize(name);
+            if (!RelayRooms.Allowed(name)) return false;
             string key = NamePrefix + roomId.ToString(CultureInfo.InvariantCulture);
 
             if (name.Length == 0)
@@ -111,6 +112,7 @@ namespace RoomTitle.Modules.CustomRoom
             if (_config == null) return false;
 
             name = Normalize(name);
+            if (!RelayRooms.Allowed(name)) return false;
 
             if (name.Length == 0)
             {
