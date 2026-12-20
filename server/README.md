@@ -4,7 +4,7 @@
 
 ## 词库与审核
 
-OptiRelay 1.1.0 搭配 RoomTitle 1.2.0 使用。把 SensitiveWords.txt 与 OptiRelay.csproj 放在同一目录，UTF-8 编码，每行一个词。此部署包已附词库。构建时会复制到程序输出目录。替换输出目录中的词库后重启服务生效，缺失、空词库或无法读取时服务拒绝启动。升级前备份旧 rooms.txt，启动时将跳过不合规的历史记录。
+OptiRelay 1.1.0 搭配 RoomTitle 1.2.0 使用。把 SensitiveWords.txt 与 OptiRelay.csproj 放在同一目录，UTF-8 编码，每行一个词。GitHub 公开包不含词库，请使用自行维护或向项目维护者获取的词表。构建时会复制到程序输出目录。替换输出目录中的词库后重启服务生效，缺失、空词库或无法读取时服务拒绝启动。升级前备份旧 rooms.txt，启动时将跳过不合规的历史记录。
 
 POST /api/check 接受 UTF-8 房名的 Base64 文本，返回 OK、ERR SENSITIVE 或 ERR INVALID。审核请求不保存候选内容。POST /api/publish 仍接收每行 房间号|Base64，空值表示清空。整批校验通过才会写入，任何一项不合规则整批拒绝，旧值不变。审核采用兼容字符归一化、忽略大小写、空白和部分标点后的子串匹配，与原版游戏判定可能不同。
 
