@@ -9,7 +9,7 @@
     <!-- 程序集名 = DLL 文件名 = 入口类型命名空间，三者必须一致 -->
     <AssemblyName>RoomTitle</AssemblyName>
     <RootNamespace>RoomTitle</RootNamespace>
-    <Version>1.1.2</Version>
+    <Version>1.1.3</Version>
     <NuGetAudit>false</NuGetAudit>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

@@ -144,10 +144,10 @@ namespace RoomTitle.Modules.CustomRoom
             SteamLobbyNames.Enabled = _config.GetBool(SteamLobbyNames.ConfigKey, true);
 
             bool urlChanged = _config.SetDefault(RelayRooms.UrlKey, RelayRooms.DefaultUrl, ConfigDoc.Of(
-                "自定义房名的中转服务器地址。游戏服务端不会把 CreateRoomC2S.Name 放进房间列表，Steam 大厅又只有装了模组的人看得见，所以走自建的中转服务：房主上传「房间号 → 房名」，别人开列表时来问一次。服务端在本工程的 server/OptiRelay（dotnet run 或 OptiRelay.exe，默认端口 8790），要在外网用就填自己的地址。",
-                "自訂房名的中轉伺服器位址。遊戲伺服器不會把 CreateRoomC2S.Name 放進房間列表，Steam 大廳又只有裝了模組的人看得見，所以走自建的中轉服務：房主上傳「房間號 → 房名」，別人開列表時來問一次。伺服器在本專案的 server/OptiRelay（dotnet run 或 OptiRelay.exe，預設埠 8790），要在外網用就填自己的位址。",
-                "Relay server address for custom room names. The game server never puts CreateRoomC2S.Name into the room list, and Steam lobby data is only visible to players who run this mod, so we use a small relay server: hosts upload room id to name, clients ask for the names in the list they are showing. The server lives in server/OptiRelay of this project (dotnet run or OptiRelay.exe, default port 8790); put your own address here to use it over the internet.",
-                "カスタムルーム名の中継サーバーのアドレス。ゲームサーバーは CreateRoomC2S.Name をルーム一覧に入れず、Steam ロビーも MOD 導入者しか見えないため、自前の中継サーバーを使います。ホストが「ルームID → ルーム名」をアップロードし、他の人は一覧を開いたときに問い合わせます。サーバーは本プロジェクトの server/OptiRelay（dotnet run または OptiRelay.exe、既定ポート 8790）。外部から使う場合は自分のアドレスを入れてください。"));
+                "填写部署者提供的中转服务基础地址，包含 http:// 或 https://，不加 /api。留空不连接。",
+                "填寫部署者提供的中轉服務基礎網址，包含 http:// 或 https://，不加 /api。留空不連線。",
+                "Enter the relay base URL with http:// or https://, without /api. Leave blank to skip the relay.",
+                "中継サーバーのベース URL を入力してください。末尾の /api は不要です。空欄で無効になります。"));
 
             if (urlChanged) _config.SaveIfDirty();
 
@@ -155,10 +155,10 @@ namespace RoomTitle.Modules.CustomRoom
             RelayRooms.Url = configuredUrl;
 
             bool relayChanged = _config.SetDefault(RelayRooms.EnabledKey, true, ConfigDoc.Of(
-                "通过中转服务器同步自定义房名：把自己房间的房名上传，把列表里别人房间的房名拉回来。关掉就只在本机显示。",
-                "透過中轉伺服器同步自訂房名：把自己房間的房名上傳，把列表裡別人房間的房名拉回來。關掉就只在本機顯示。",
-                "Sync custom room names through the relay server: upload your own room's name and fetch other rooms' names for the list. Turn it off to keep everything local.",
-                "中継サーバー経由でカスタムルーム名を同期します。自分の部屋の名前をアップロードし、一覧に表示する他の部屋の名前を取得します。オフにするとローカルのみになります。"));
+                "启用房名中转。需填写 customRoom.relayUrl，独立于 Steam 同步。",
+                "啟用房名中轉。需填寫 customRoom.relayUrl，獨立於 Steam 同步。",
+                "Enable the configured relay independently of Steam sharing.",
+                "Steam 同期とは別に、設定した中継サービスを有効にします。"));
 
             if (relayChanged) _config.SaveIfDirty();
 

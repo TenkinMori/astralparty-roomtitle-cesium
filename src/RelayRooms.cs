@@ -12,7 +12,7 @@ namespace RoomTitle.Modules.CustomRoom
     /// 自定义房名的中转通道（客户端）。
     ///
     /// 游戏服务端不会把 CreateRoomC2S.Name 回填进房间列表，Steam 大厅又只有装了模组的人看得见，
-    /// 所以自己搭一个小服务端（见 server/OptiRelay）：房主把「房间号 → 房名」上传，
+    /// 所以自己搭一个小服务端（见 server/README.md）：房主把「房间号 → 房名」上传，
     /// 别人开列表时把这一页的房间号发过去问一次，拿回房名写卡片。
     ///
     /// HTTP 走游戏自己的 Core.WebServerManager.UnityWebRequestPost（协程 + UnityWebRequest），
@@ -24,7 +24,7 @@ namespace RoomTitle.Modules.CustomRoom
     {
         internal const string UrlKey = "customRoom.relayUrl";
         internal const string EnabledKey = "customRoom.relayEnabled";
-        internal const string DefaultUrl = "http://127.0.0.1:8790";
+        internal const string DefaultUrl = "";
 
         private const string PublishPath = "/api/publish";
         private const string QueryPath = "/api/query";
@@ -47,7 +47,30 @@ namespace RoomTitle.Modules.CustomRoom
         private static float _lastNoNameAt = -999f;
         private static string _pendingLog;
 
-        internal static bool Enabled = true;
+        private static bool _enabled = true;
+        private static int _generation;
+        internal static bool Enabled
+        {
+            get => _enabled && _url.Length > 0;
+            set
+            {
+                if (_enabled == value) return;
+                _enabled = value;
+                ResetRelay();
+            }
+        }
+
+        private static void ResetRelay()
+        {
+            _generation++;
+            _busy = false;
+            Names.Clear();
+            Sent.Clear();
+            Pending.Clear();
+            QueryQueue.Clear();
+            Queued.Clear();
+            _nextAt = 0f;
+        }
 
         /// <summary>中转服务器地址，由控制器从配置里读出来。</summary>
         internal static string Url
@@ -58,9 +81,7 @@ namespace RoomTitle.Modules.CustomRoom
                 string next = NormalizeUrl(value);
                 if (string.Equals(next, _url, StringComparison.Ordinal)) return;
                 _url = next;
-                Names.Clear();
-                Sent.Clear();
-                _nextAt = 0f;
+                ResetRelay();
                 Note("房名中转: 服务器地址改成 " + _url);
             }
         }
@@ -70,8 +91,12 @@ namespace RoomTitle.Modules.CustomRoom
         /// <summary>本机保存了房名：排进上传队列（空串表示把这个房间的房名删掉）。</summary>
         internal static void Publish(long roomId, string name)
         {
-            if (roomId <= 0) return;
+            if (!Enabled || roomId <= 0) return;
 
+            var game = SimpleSingletonProvider<GameLogic.GameLogicManager>.inst;
+            var room = game?.room?.curRoomInfo;
+            if (room == null || room.Id != roomId || game.account == null ||
+                room.MasterId <= 0 || room.MasterId != game.account.GetPlayerID()) return;
             string clean = RoomNameStore.Normalize(name);
             string previous;
             if (Sent.TryGetValue(roomId, out previous) && string.Equals(previous, clean, StringComparison.Ordinal)) return;
@@ -88,7 +113,7 @@ namespace RoomTitle.Modules.CustomRoom
         /// <summary>列表这一页有这些房间，问一下服务器有没有房名。</summary>
         internal static void RequestQuery(long roomId)
         {
-            if (roomId <= 0) return;
+            if (!Enabled || roomId <= 0) return;
             if (Queued.Contains(roomId)) return;
             if (Names.ContainsKey(roomId)) return;
             if (QueryQueue.Count >= 240) return;
@@ -256,7 +281,11 @@ namespace RoomTitle.Modules.CustomRoom
                 return;
             }
 
-            IEnumerator routine = server.UnityWebRequestPost(url, body, callback);
+            int generation = _generation;
+            IEnumerator routine = server.UnityWebRequestPost(url, body, text =>
+            {
+                if (generation == _generation && Enabled) callback(text);
+            });
             MonoSingletonProvider<CoroutineManager>.inst.CreateCoroutine(routine).Start();
         }
 
