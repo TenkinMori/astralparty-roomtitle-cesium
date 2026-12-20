@@ -681,10 +681,18 @@ namespace RoomTitle.Modules.CustomRoom
                 if (Time.realtimeSinceStartup - _started >= 8f) result = "TIMEOUT";
                 if (result != "OK")
                 {
-                    Tip(result == "ERR SENSITIVE" ? "房名含敏感词，未保存，请修改后重试。" :
-                        result == "ERR INVALID" ? "房名格式不符合要求，未保存。" :
-                        result == "UNCONFIGURED" ? "请先配置并启用房名审核服务，房名未保存。" :
-                        "审核服务暂不可用，房名未保存。");
+                    if (result != null && result.StartsWith("ERR SENSITIVE:", StringComparison.Ordinal))
+                    {
+                        string detail = result.Substring("ERR SENSITIVE:".Length).Trim();
+                        Tip(detail.Length > 0 ? detail : "房名含敏感词，未保存，请修改后重试。");
+                    }
+                    else
+                    {
+                        Tip(result == "ERR SENSITIVE" ? "房名含敏感词，未保存，请修改后重试。" :
+                            result == "ERR INVALID" ? "房名格式不符合要求，未保存。" :
+                            result == "UNCONFIGURED" ? "请先配置并启用房名审核服务，房名未保存。" :
+                            "审核服务暂不可用，房名未保存。");
+                    }
                     return;
                 }
                 RelayRooms.Accept(name);
